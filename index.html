@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d18"><title>NOVO MUNDO — THE SYSTEM</title>
+<style>
+:root{--cyan:#54dfff;--blue:#237dff;--panel:rgba(7,15,31,.91);--line:rgba(84,223,255,.38);--gold:#ffd477}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b14;color:#eaf7ff;font-family:system-ui,Segoe UI,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;background:#101b25}
+.hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 0 18px #1476a533,inset 0 0 18px #1676a511;border-radius:12px;padding:10px;backdrop-filter:blur(7px)}
+#playerBox{position:absolute;top:10px;left:10px;width:min(250px,62vw);font-size:12px}
+.name{font-weight:800;letter-spacing:1.5px;color:var(--cyan);font-size:13px}
+.bar{height:7px;background:#1d2b3e;border-radius:10px;overflow:hidden;margin:4px 0 7px}.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#18a8ef,#69e9ff)}
+#xpbar i{background:linear-gradient(90deg,#9a5cff,#d5a0ff)}
+#quest{position:absolute;right:10px;top:10px;width:min(245px,43vw);font-size:11px}
+#quest h3{margin:0 0 5px;color:var(--gold);font-size:12px}
+#quest p{margin:4px 0}
+#toast{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);padding:10px 16px;text-align:center;max-width:85vw;opacity:0;transition:opacity .2s;font-size:13px}
+#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:7px;pointer-events:auto;flex-wrap:wrap;justify-content:center;width:100%;padding:0 8px}
+button{color:#eafaff;background:linear-gradient(180deg,#153452,#0b1a2d);border:1px solid #3b9fc4;border-radius:10px;padding:10px 12px;font-weight:700;font-size:12px;box-shadow:0 3px 12px #0008}
+button:active{transform:scale(.96);background:#1d5272}
+#stick{position:absolute;bottom:88px;left:18px;width:112px;height:112px;border-radius:50%;border:1px solid #65dfff66;background:#07172c88;pointer-events:auto}
+#nub{position:absolute;left:34px;top:34px;width:42px;height:42px;border-radius:50%;background:#43cfff99;border:2px solid #b9f4ff;box-shadow:0 0 16px #31bfff}
+#actions{position:absolute;right:15px;bottom:92px;display:flex;gap:9px;pointer-events:auto;align-items:end}
+.action{width:62px;height:62px;border-radius:50%;font-size:11px;padding:4px;border-color:#8b73ff;background:linear-gradient(#493a85,#171638)}
+#interact{border-color:#e8bd64;background:linear-gradient(#715326,#30200e)}
+#modal{position:fixed;inset:0;background:#020711bb;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#modal .panel{width:min(440px,96vw);max-height:82vh;overflow:auto;pointer-events:auto}
+#modal h2{margin:0 0 8px;color:var(--cyan);font-size:19px}
+#modal p{font-size:13px;line-height:1.45;color:#d1e4f1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.small{font-size:10px;color:#a8c2d7}
+@media(min-width:750px){#stick{left:28px;bottom:25px}#actions{right:28px;bottom:25px}#bottom{bottom:12px;width:auto;left:50%}#playerBox{width:260px}#quest{width:260px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+ <div id="playerBox" class="panel">
+  <div class="name">✦ NOVO MUNDO <span style="color:#fff">/ THE SYSTEM</span></div>
+  <div id="pname">Aventureiro • Nível 1</div>
+  <div>❤️ <span id="hptext">100/100</span></div><div class="bar"><i id="hpbar"></i></div>
+  <div>✦ EXP <span id="xptext">0/100</span></div><div class="bar" id="xpbar"><i></i></div>
+  <div>🪙 <span id="gold">50</span> moedas　⚔️ <span id="kills">0</span> derrotas</div>
+ </div>
+ <div id="quest" class="panel"><h3>▣ MISSÃO ATIVA</h3><b id="qtitle">Primeiro despertar</b><p id="qdesc">Derrote 3 slimes na campina.</p><p id="qprog">Progresso: 0/3</p><p class="small">Recompensa: 60 EXP + 25 moedas</p></div>
+ <div id="toast" class="panel"></div>
+ <div id="stick"><div id="nub"></div></div>
+ <div id="actions"><button class="action" id="attack">⚔️<br>ATACAR</button><button class="action" id="skill">✧<br>MAGIA</button><button class="action" id="interact">◎<br>USAR</button></div>
+ <div id="bottom"><button id="classes">CLASSES</button><button id="inventory">MOCHILA</button><button id="mapbtn">MAPA</button><button id="help">AJUDA</button></div>
+</div>
+<div id="modal"><div class="panel"><h2 id="mtitle">Sistema</h2><div id="mbody"></div><button id="close" style="width:100%;margin-top:12px">FECHAR</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const world={w:1800,h:1300};let player={x:260,y:300,hp:100,max:100,xp:0,level:1,gold:50,kills:0,dir:0};
+let classes={Aventureiro:1},inventory=['Poção pequena','Adaga simples'],enemies=[],keys={},joy={x:0,y:0},last=0,attackCd=0,magicCd=0,questCount=0,questDone=false,zone='Campina Verde',bossSpawned=false;
+const names=['Aventureiro','Ferreiro','Guarda','Curandeiro','Guerreiro','Mago','Assassino','Arqueiro','Alquimista','Domador','Invocador','Cozinheiro','Minerador','Lenhador','Mercador'];
+function save(){try{localStorage.setItem('novomundo_save',JSON.stringify({player,classes,inventory,questCount,questDone}))}catch(e){}}
+try{let s=JSON.parse(localStorage.getItem('novomundo_save'));if(s){player=s.player||player;classes=s.classes||classes;inventory=s.inventory||inventory;questCount=s.questCount||0;questDone=!!s.questDone}}catch(e){}
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.tm);toast.tm=setTimeout(()=>el.style.opacity=0,2200)}
+function spawn(x,y,type='Slime',hp=35){enemies.push({x,y,type,hp,max:hp,hit:0,dead:false,boss:type==='Guardião da Masmorra'})}
+for(let i=0;i<15;i++)spawn(430+Math.random()*1000,180+Math.random()*900);
+function modal(title,html){document.getElementById('mtitle').textContent=title;document.getElementById('mbody').innerHTML=html;document.getElementById('modal').style.display='flex'}
+function close(){document.getElementById('modal').style.display='none'}document.getElementById('close').onclick=close;
+function gainXP(n){player.xp+=n;while(player.xp>=player.level*100){player.xp-=player.level*100;player.level++;player.max+=12;player.hp=player.max;toast('✦ NÍVEL AUMENTOU! Agora você é nível '+player.level)}} 
+function updateHud(){document.getElementById('pname').textContent=Object.keys(classes).join(' + ')+' • Nível '+player.level;document.getElementById('hptext').textContent=Math.ceil(player.hp)+'/'+player.max;document.querySelector('#hpbar').style.width=(player.hp/player.max*100)+'%';document.getElementById('xptext').textContent=player.xp+'/'+(player.level*100);document.querySelector('#xpbar i').style.width=(player.xp/(player.level*100)*100)+'%';document.getElementById('gold').textContent=player.gold;document.getElementById('kills').textContent=player.kills;document.getElementById('qprog').textContent=questDone?'Missão concluída!':'Progresso: '+questCount+'/3';}
+function openClasses(){let html='<p>Você pode aprender quantas classes quiser. Cada classe evolui separadamente ao realizar atividades relacionadas.</p><div class="grid">'+names.map(n=>`<button data-class="${n}">${classes[n]?'✓ ': '+'} ${n}<br><span class="small">${classes[n]?'Nível '+classes[n]:'Aprender classe'}</span></button>`).join('')+'</div><p class="small">Classes secretas são descobertas por exploração e missões especiais.</p><button id="god" style="width:100%;border-color:#c8a5ff">✧ Investigar lenda da Classe Deus</button>';modal('▣ GUILDA DE CLASSES',html);document.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>{let n=b.dataset.class;if(!classes[n]){if(player.gold<10){toast('Você precisa de 10 moedas para registrar uma classe.');return}player.gold-=10;classes[n]=1;save();openClasses();toast('Nova classe aprendida: '+n)}else toast(n+' já faz parte do seu caminho.')});document.getElementById('god').onclick=()=>{modal('Lenda divina','<p>Uma inscrição antiga fala de uma masmorra escondida e de três provas. Dizem que a classe Deus só pode ser conquistada por quem descobrir o Santuário Esquecido.</p><p>Continue explorando e procure o portal roxo ao norte da campina.</p>')}}
+document.getElementById('classes').onclick=openClasses;
+document.getElementById('inventory').onclick=()=>modal('🎒 MOCHILA','<p>Itens carregados:</p><ul>'+inventory.map(i=>'<li>'+i+'</li>').join('')+'</ul><p>Moedas: '+player.gold+'</p><button id="potion">Usar poção (+35 vida)</button>') ;
+document.getElementById('mapbtn').onclick=()=>modal('MAPA DO REINO','<p>🟩 Campina Verde — monstros fracos</p><p>🏘️ Vila de Eldória — comerciantes e guilda</p><p>🟪 Portal da Masmorra — ao norte da campina, próximo de x=900</p><p>Seu marcador: x '+Math.round(player.x)+', y '+Math.round(player.y)+'</p>');
+document.getElementById('help').onclick=()=>modal('COMO JOGAR','<p><b>Celular:</b> arraste o joystick no canto inferior esquerdo. Use ATACAR perto dos monstros, MAGIA para lançar um projétil e USAR perto de portais/NPCs.</p><p><b>Computador:</b> WASD ou setas para andar, Espaço para atacar, J para magia e E para interagir.</p><p>Derrote slimes, ganhe EXP e moedas. Visite a vila para aprender classes. Explore o portal roxo para entrar na masmorra.</p>');
+document.getElementById('mbody').addEventListener('click',e=>{if(e.target.id==='potion'){let i=inventory.indexOf('Poção pequena');if(i>=0&&player.hp<player.max){player.hp=Math.min(player.max,player.hp+35);inventory.splice(i,1);toast('Poção utilizada!');save();updateHud()}else toast('Sem poção ou vida já cheia.')}});
+function attack(){if(attackCd>0)return;attackCd=.45;let e=nearestEnemy(92);if(e){e.hp-=25+player.level*2;e.hit=.15;if(e.hp<=0)killEnemy(e)}else toast('Nenhum monstro por perto.')}
+function magic(){if(magicCd>0)return;magicCd=2.5;let e=nearestEnemy(260);if(e){e.hp-=42+player.level*3;e.hit=.25;if(e.hp<=0)killEnemy(e);toast('✧ Rajada arcana!')}else toast('Nenhum alvo ao alcance.')}
+function nearestEnemy(r){return enemies.filter(e=>!e.dead&&Math.hypot(e.x-player.x,e.y-player.y)<r).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0]}
+function killEnemy(e){e.dead=true;player.kills++;player.gold+=e.boss?120:8;gainXP(e.boss?180:25);if(!questDone&&e.type==='Slime'){questCount++;if(questCount>=3){questDone=true;player.gold+=25;gainXP(60);toast('MISSÃO CONCLUÍDA! +60 EXP +25 moedas')}}if(Math.random()<.22)inventory.push('Poção pequena');save();updateHud();if(e.boss)toast('CHEFE DERROTADO! Recompensa lendária recebida.')}
+document.getElementById('attack').onclick=attack;document.getElementById('skill').onclick=magic;
+function interact(){let d=Math.hypot(player.x-250,player.y-210);if(d<100){modal('🏘️ VILA DE ELDÓRIA','<p>Bem-vindo à vila! A guilda permite aprender novas classes. O ferreiro compra materiais e a curandeira recupera sua energia.</p><button id="guild">Visitar guilda</button><button id="heal">Receber cura (10 moedas)</button>');document.getElementById('mbody').addEventListener('click',function f(e){if(e.target.id==='guild'){openClasses()}if(e.target.id==='heal'){if(player.gold>=10){player.gold-=10;player.hp=player.max;save();updateHud();toast('Vida restaurada!')}else toast('Você não tem moedas suficientes.')}})}else if(player.x>800&&player.y<240){if(!bossSpawned){bossSpawned=true;spawn(940,170,'Guardião da Masmorra',260);modal('PORTAL DA MASMORRA','<p>Você entrou na Masmorra das Sombras. Um guardião protege o tesouro. Prepare-se!</p>')}else toast('A masmorra está aberta. Enfrente o guardião!')}else if(Math.hypot(player.x-900,player.y-170)<180){toast('O portal pulsa com energia. Pressione USAR novamente.')}else toast('Explore o mundo e aproxime-se de lugares importantes.')}
+document.getElementById('interact').onclick=interact;
+let stick=document.getElementById('stick'),nub=document.getElementById('nub'),drag=false;
+function joySet(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),m=Math.min(38,len);joy.x=len?dx/len*m/38:0;joy.y=len?dy/len*m/38:0;nub.style.left=(34+joy.x*34)+'px';nub.style.top=(34+joy.y*34)+'px'}
+stick.addEventListener('pointerdown',e=>{drag=true;stick.setPointerCapture(e.pointerId);joySet(e)});stick.addEventListener('pointermove',e=>{if(drag)joySet(e)});function endJoy(){drag=false;joy={x:0,y:0};nub.style.left='34px';nub.style.top='34px'}stick.addEventListener('pointerup',endJoy);stick.addEventListener('pointercancel',endJoy);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')attack();if(e.key.toLowerCase()==='j')magic();if(e.key.toLowerCase()==='e')interact()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function draw(){ctx.clearRect(0,0,W,H);let camX=Math.max(0,Math.min(world.w-W,player.x-W/2)),camY=Math.max(0,Math.min(world.h-H,player.y-H/2));ctx.save();ctx.translate(-camX,-camY);
+ctx.fillStyle='#254b3d';ctx.fillRect(0,0,world.w,world.h);
+// terrain patches
+for(let x=0;x<world.w;x+=80)for(let y=0;y<world.h;y+=80){ctx.fillStyle=((x/80+y/80)%2?'#2c5945':'#315f49');ctx.fillRect(x,y,78,78)}
+// paths
+ctx.strokeStyle='#8c805d';ctx.lineWidth=48;ctx.beginPath();ctx.moveTo(250,210);ctx.quadraticCurveTo(450,360,620,400);ctx.quadraticCurveTo(800,420,900,170);ctx.stroke();ctx.strokeStyle='#b2a078';ctx.lineWidth=3;ctx.stroke();
+// trees
+for(let i=0;i<90;i++){let x=(i*197+43)%world.w,y=(i*113+71)%world.h;if(Math.hypot(x-player.x,y-player.y)>50){ctx.fillStyle='#163d32';ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.fill();ctx.fillStyle='#397653';ctx.beginPath();ctx.arc(x-4,y-5,13,0,7);ctx.fill()}}
+ // village
+ctx.fillStyle='#d5b77d';ctx.fillRect(190,150,125,105);ctx.fillStyle='#734a35';ctx.beginPath();ctx.moveTo(175,155);ctx.lineTo(252,95);ctx.lineTo(330,155);ctx.fill();ctx.fillStyle='#e5d3a4';ctx.fillRect(350,165,80,75);ctx.fillStyle='#64402e';ctx.beginPath();ctx.moveTo(340,170);ctx.lineTo(390,125);ctx.lineTo(440,170);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText('VILA DE ELDÓRIA',190,75);
+ // dungeon portal
+ctx.shadowBlur=25;ctx.shadowColor='#b15cff';ctx.strokeStyle='#d5a2ff';ctx.lineWidth=6;ctx.beginPath();ctx.ellipse(900,170,37,55,0,0,7);ctx.stroke();ctx.fillStyle='#672f94aa';ctx.beginPath();ctx.ellipse(900,170,30,48,0,0,7);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#f0d7ff';ctx.font='bold 13px sans-serif';ctx.fillText('MASMORRA',855,95);
+ // enemies
+enemies.forEach(e=>{if(e.dead)return;ctx.fillStyle=e.boss?'#a344d5':'#70e58a';ctx.beginPath();ctx.arc(e.x,e.y,e.boss?25:15,0,7);ctx.fill();ctx.fillStyle='#14212a';ctx.fillRect(e.x-18,e.y-(e.boss?39:27),36,5);ctx.fillStyle='#ff566c';ctx.fillRect(e.x-18,e.y-(e.boss?39:27),36*Math.max(0,e.hp/e.max),5);ctx.fillStyle='#fff';ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText(e.type,e.x,e.y-32)});
+ // player
+ctx.fillStyle='#09263a';ctx.beginPath();ctx.arc(player.x,player.y+5,14,0,7);ctx.fill();ctx.fillStyle='#4ad9ff';ctx.beginPath();ctx.arc(player.x,player.y-4,11,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(player.x+3,player.y-7,3,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('VOCÊ',player.x,player.y-24);
+ctx.restore();}
+// enemy behavior
+function tick(dt){let dx=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),l=Math.hypot(dx,dy)||1;player.x=Math.max(30,Math.min(world.w-30,player.x+dx/l*175*dt));player.y=Math.max(30,Math.min(world.h-30,player.y+dy/l*175*dt));attackCd=Math.max(0,attackCd-dt);magicCd=Math.max(0,magicCd-dt);
+enemies.forEach(e=>{if(e.dead)return;let d=Math.hypot(player.x-e.x,player.y-e.y);if(d<230){e.x+=(player.x-e.x)/(d||1)*(e.boss?34:22)*dt;e.y+=(player.y-e.y)/(d||1)*(e.boss?34:22)*dt;if(d<32){e.hit-=dt;if(e.hit<=0){player.hp-=e.boss?9:4;e.hit=1.1;if(player.hp<=0){player.hp=player.max;player.x=250;player.y=300;player.gold=Math.max(0,player.gold-10);toast('Você retornou à vila. Perdeu 10 moedas.')}updateHud()}}}});if(Math.random()<.006&&enemies.filter(e=>!e.dead&&!e.boss).length<14)spawn(350+Math.random()*1200,250+Math.random()*900);updateHud();}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;tick(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+updateHud();toast('Bem-vindo ao Novo Mundo! Explore e aceite sua primeira missão.');setInterval(save,5000);
+})();
+</script></body></html>
